@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Platform</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+        body {
+            background: #0f0f0f;
+            color: #fff;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .search-section {
+            text-align: center;
+            padding: 40px 0;
+            background: #181818;
+            margin-bottom: 30px;
+        }
+        .home-btn {
+            padding: 15px 30px;
+            background: #4caf50;
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-right: 10px;
+        }
+        .home-btn:hover {
+            background: #45a049;
+        }
+        .search-box {
+            width: 60%;
+            max-width: 500px;
+            padding: 15px;
+            font-size: 16px;
+            border: none;
+            border-radius: 30px;
+            background: #333;
+            color: #fff;
+            outline: none;
+        }
+        .search-btn {
+            padding: 15px 30px;
+            background: #ff0000;
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .search-btn:hover {
+            background: #cc0000;
+        }
+        .suggestions-section {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .keyword-list {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .keyword {
+            padding: 8px 16px;
+            background: #333;
+            border-radius: 20px;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .keyword:hover {
+            background: #555;
+        }
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 20px;
+        }
+        .video-card {
+            background: #212121;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: transform 0.3s;
+            cursor: pointer;
+        }
+        .video-card:hover {
+            transform: translateY(-5px);
+        }
+        .thumbnail {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+        .video-info {
+            padding: 15px;
+        }
+        .video-title {
+            font-size: 16px;
+            margin-bottom: 10px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .channel-name {
+            font-size: 14px;
+            color: #aaa;
+        }
+        #loading {
+            text-align: center;
+            font-size: 20px;
+            display: none;
+        }
+        .pagination {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .pagination button {
+            padding: 10px 20px;
+            background: #ff0000;
+            border: none;
+            border-radius: 30px;
+            color: #fff;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .pagination button:hover {
+            background: #cc0000;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 999;
+        }
+        .modal-content {
+            position: relative;
+            width: 80%;
+            max-width: 1000px;
+            margin: 2% auto;
+            height: 80%;
+        }
+        .close-btn {
+            position: absolute;
+            top: -30px;
+            right: -30px;
+            color: #fff;
+            font-size: 30px;
+            cursor: pointer;
+        }
+        .iframe-container {
+            width: 100%;
+            height: 100%;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 10px;
+        }
+        audio {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="search-section">
+        <button class="home-btn" onclick="goHome()">Home</button>
+        <input type="text" class="search-box" id="searchInput" placeholder="Search videos...">
+        <button class="search-btn" onclick="searchVideos()">Search</button>
+    </div>
+    <div class="suggestions-section">
+        <p>Suggested Searches:</p>
+        <div class="keyword-list">
+            <span class="keyword" onclick="setSearchKeyword('shamod firezz')">Shamod Firezz</span>
+            <span class="keyword" onclick="setSearchKeyword('chanux bro')">Chanux Bro</span>
+            <span class="keyword" onclick="setSearchKeyword('deweni inima')">Deweni Inima</span>
+            <span class="keyword" onclick="setSearchKeyword('Hiru News')">Hiru News</span>
+        </div>
+    </div>
+    <div class="container">
+        <div id="loading">Loading...</div>
+        <div class="video-grid" id="videoContainer"></div>
+        <div class="pagination" id="pagination">
+            <button id="nextPageBtn" onclick="loadNextPage()" style="display: none;">Next Page</button>
+        </div>
+    </div>
+    <div class="modal" id="videoModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <div class="iframe-container" id="player"></div>
+        </div>
+    </div>
+    <audio id="backgroundAudio" controls style="display: none;"></audio>
+
+    <script>
+        const API_KEY = 'shamod';
+        let nextPageToken = null;
+        let currentQuery = '';
+
+        // Home Button Functionality
+        function goHome() {
+            document.getElementById('searchInput').value = ''; // Clear the search input
+            document.getElementById('videoContainer').innerHTML = ''; // Clear the video grid
+            closeModal(); // Close the modal if open
+            document.getElementById('nextPageBtn').style.display = 'none'; // Hide the Next Page button
+            nextPageToken = null; // Reset pagination
+        }
+
+        // Set Search Keyword from Suggestions
+        function setSearchKeyword(keyword) {
+            document.getElementById('searchInput').value = keyword; // Set the search input
+            searchVideos(); // Trigger the search
+        }
+
+        // Search Videos
+        async function searchVideos() {
+            const searchInput = document.getElementById('searchInput').value;
+            const videoContainer = document.getElementById('videoContainer');
+            const loading = document.getElementById('loading');
+
+            if (!searchInput.trim()) return;
+
+            currentQuery = searchInput; // Save the current query
+            nextPageToken = null; // Reset pagination
+            videoContainer.innerHTML = ''; // Clear previous results
+            document.getElementById('nextPageBtn').style.display = 'none'; // Hide the Next Page button
+
+            loading.style.display = 'block';
+
+            try {
+                const response = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=20&q=${encodeURIComponent(searchInput)}&type=video&key=${API_KEY}`);
+                const data = await response.json();
+
+                nextPageToken = data.nextPageToken; // Save the nextPageToken
+                if (nextPageToken) {
+                    document.getElementById('nextPageBtn').style.display = 'inline-block'; // Show the Next Page button
+                }
+
+                data.items.forEach(item => {
+                    const videoCard = document.createElement('div');
+                    videoCard.className = 'video-card';
+                    videoCard.innerHTML = `
+                        <img src="${item.snippet.thumbnails.medium.url}" class="thumbnail" alt="thumbnail" loading="lazy">
+                        <div class="video-info">
+                            <h3 class="video-title">${item.snippet.title}</h3>
+                            <p class="channel-name">${item.snippet.channelTitle}</p>
+                        </div>
+                    `;
+                    videoCard.addEventListener('click', () => playVideo(item.id.videoId));
+                    videoContainer.appendChild(videoCard);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+                videoContainer.innerHTML = '<p class="error">Oops! Something went wrong. Please try again later.</p>';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        // Load Next Page
+        async function loadNextPage() {
+            const videoContainer = document.getElementById('videoContainer');
+            const loading = document.getElementById('loading');
+
+            if (!nextPageToken) return;
+
+            loading.style.display = 'block';
+
+            try {
+                const response = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=20&q=${encodeURIComponent(currentQuery)}&type=video&key=${API_KEY}&pageToken=${nextPageToken}`);
+                const data = await response.json();
+
+                nextPageToken = data.nextPageToken; // Update nextPageToken
+                if (!nextPageToken) {
+                    document.getElementById('nextPageBtn').style.display = 'none'; // Hide the Next Page button
+                }
+
+                data.items.forEach(item => {
+                    const videoCard = document.createElement('div');
+                    videoCard.className = 'video-card';
+                    videoCard.innerHTML = `
+                        <img src="${item.snippet.thumbnails.medium.url}" class="thumbnail" alt="thumbnail" loading="lazy">
+                        <div class="video-info">
+                            <h3 class="video-title">${item.snippet.title}</h3>
+                            <p class="channel-name">${item.snippet.channelTitle}</p>
+                        </div>
+                    `;
+                    videoCard.addEventListener('click', () => playVideo(item.id.videoId));
+                    videoContainer.appendChild(videoCard);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+                videoContainer.innerHTML += '<p class="error">Oops! Something went wrong while loading more videos.</p>';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        // Play Video in Modal
+        async function playVideo(videoId) {
+            const modal = document.getElementById('videoModal');
+            const player = document.getElementById('player');
+            const backgroundAudio = document.getElementById('backgroundAudio');
+
+            // Embed the video in the modal
+            player.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+            modal.style.display = 'block';
+
+            // Fetch the video's audio stream (requires backend)
+            try {
+                const response = await fetch(`/api/get-audio-stream?videoId=${videoId}`);
+                const data = await response.json();
+
+                if (data.audioUrl) {
+                    backgroundAudio.src = data.audioUrl;
+                    backgroundAudio.play();
+                }
+            } catch (error) {
+                console.error('Error fetching audio stream:', error);
+            }
+
+            // Handle visibility change (when the app is minimized)
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    player.innerHTML = ''; // Stop the video
+                    backgroundAudio.play(); // Start playing audio
+                } else {
+                    backgroundAudio.pause(); // Pause audio when the app is visible again
+                }
+            });
+        }
+
+        // Close Modal
+        function closeModal() {
+            document.getElementById('videoModal').style.display = 'none';
+            document.getElementById('player').innerHTML = '';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('videoModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        };
+
+        // Search when pressing Enter
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') searchVideos();
+        });
+    </script>
+</body>
+</html>
